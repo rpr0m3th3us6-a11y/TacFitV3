@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#D4A017">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TacticalFit">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>TacticalFit</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0A0A0A;color:#F0E6D3;font-family:'Outfit','Segoe UI',sans-serif;min-height:100vh;min-height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+input,select{font-family:inherit}
+::-webkit-scrollbar{width:0}
+body{padding-bottom:env(safe-area-inset-bottom,0)}
+.tog{width:44px;height:24px;border-radius:12px;cursor:pointer;transition:background 0.2s;position:relative;border:none;padding:0}
+.tog::after{content:'';position:absolute;width:20px;height:20px;border-radius:50%;background:#F0E6D3;top:2px;transition:left 0.2s}
+.tog-off{background:#333}
+.tog-off::after{left:2px}
+.tog-on{background:#D4A017}
+.tog-on::after{left:22px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const{useState,useEffect,useRef}=React;
+function ld(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch{return fb}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+
+const PHASES=[
+{id:1,name:"Base Building",weeks:"1-4",color:"#2ECC40",focus:"Compound lifts at 70% 1RM. Zone 2 cardio. Foundation mobility.",
+strength:[{name:"Back Squat",sets:4,reps:"6"},{name:"Bench Press / OHP",sets:4,reps:"6",notes:"Alternate each session"},{name:"Deadlift",sets:3,reps:"5"},{name:"Pull-ups",sets:4,reps:"6-8",notes:"Weighted if possible"},{name:"Farmer's Walk",sets:3,reps:"40m"}],
+endurance:"Zone 2 cardio: 30-40 min. Jogging, rucking (20-30 lbs), or cycling. HR 60-70% max.",
+wc:"10 rounds: 5 burpees + 10 KB swings (24/16 kg). Add to 2 strength sessions.",
+agility:"Shuttle sprints (5-10-5), 6 sets, 90s rest.",mental:"Visualization: 5 min post-workout. Journaling: RPE (1-10) and mental state."},
+{id:2,name:"Work Capacity",weeks:"5-8",color:"#FF851B",focus:"75-80% 1RM with forced reps. Ruck progression. Chassis integrity.",
+strength:[{name:"Front Squat",sets:4,reps:"5"},{name:"Push Press",sets:4,reps:"5"},{name:"Romanian Deadlift",sets:3,reps:"8"},{name:"Weighted Pull-ups",sets:4,reps:"5"},{name:"Bulgarian Split Squat",sets:3,reps:"8/leg"}],
+endurance:"Ruck 45-60 min with 35-45 lbs (2x/week). Weekend LSD: 60-90 min conversational pace.",
+wc:"Chassis Integrity: 4-5 rounds. Sandbag cleans x10, Step-ups x20, Push-ups x15.",
+agility:"Hypoxic training: shuttle sprints after work capacity circuits.",mental:"Cold exposure: 30-60s cold shower. Box breathing during carries/holds."},
+{id:3,name:"Peak Performance",weeks:"9-12",color:"#FF4136",focus:"85%+ 1RM with cheat reps. Mixed modal endurance. Complex training.",
+strength:[{name:"Trap Bar Deadlift",sets:5,reps:"3"},{name:"Incline Bench Press",sets:4,reps:"4"},{name:"Overhead Squat",sets:3,reps:"5"},{name:"Weighted Dips",sets:4,reps:"6"},{name:"Heavy Farmer's Carry",sets:3,reps:"50m"}],
+endurance:"Mixed modal: Run + calisthenics every 8 min (20 burpees, 20 squats). 5-mile ruck for time, 45+ lbs.",
+wc:"Complex training: Heavy compound then explosive bodyweight. e.g. Squat 5x80% then Jump Squats x10.",
+agility:"Decision-making under fatigue: solve problems after high-intensity intervals.",mental:"Math/memory challenges post-HIIT. Pre-sleep mental rehearsal."}
+];
+
+const SCHED=[{day:"Mon",type:"Strength",icon:"\u{1F3CB}\u{FE0F}"},{day:"Tue",type:"Endurance",icon:"\u{1F3C3}"},{day:"Wed",type:"Strength",icon:"\u{1F3CB}\u{FE0F}"},{day:"Thu",type:"Recovery",icon:"\u{1F9D8}"},{day:"Fri",type:"Strength",icon:"\u{1F3CB}\u{FE0F}"},{day:"Sat",type:"Endurance",icon:"\u{1F3C3}"},{day:"Sun",type:"Recovery",icon:"\u{1F9D8}"}];
+
+const MOB={
+warmup:[{name:"90/90 Hip Stretch",dur:"2 min/side"},{name:"World's Greatest Stretch",dur:"5 reps/side"},{name:"Cossack Squats",dur:"8 reps/side"}],
+cooldown:[{name:"PAILs/RAILs",dur:"20s each"},{name:"Foam Roll",dur:"2 min each"},{name:"Couch Stretch",dur:"2 min/side"}],
+recovery:[{name:"CARs",dur:"5 min"},{name:"Cat-Cow",dur:"x10"},{name:"Deep Squat Hold",dur:"2 min"}]
+};
+
+const GROCERY=[
+{cat:"Protein",cost:"$25-30",items:["Eggs (18-pack)","Chicken thighs (3-5 lbs)","Canned tuna (4-6)","Greek yogurt (32 oz)","Cottage cheese (16 oz)"]},
+{cat:"Carbs",cost:"$15-20",items:["Rolled oats (42 oz)","Rice (10 lb)","Potatoes/sweet potatoes (5 lb)","Whole wheat bread (x2)","Bananas"]},
+{cat:"Fats",cost:"$12-15",items:["Peanut butter","Olive oil (16 oz)","Almonds/walnuts (1 lb)"]},
+{cat:"Veggies",cost:"$10-12",items:["Frozen mixed veggies (2-3 bags)","Onions (2-3 lbs)","Garlic","Spinach"]},
+{cat:"Pantry",cost:"$5-8",items:["Beans (3-4 cans)","Seasonings","Hot sauce/salsa"]}
+];
+
+const NTIMING=[{when:"Pre-workout (3-4h)",what:"Chicken, rice, broccoli"},{when:"Snack (30-60m)",what:"Banana+PB or Greek yogurt"},{when:"Post-workout (2h)",what:"Whey shake + sweet potato"}];
+const PDIST=[{meal:"Breakfast",ex:"3 eggs + Greek yogurt",g:35},{meal:"Lunch",ex:"6 oz chicken breast",g:40},{meal:"Dinner",ex:"6 oz fish or beef",g:40},{meal:"Snacks",ex:"Shake, cottage cheese",g:30}];
+
+const DF={
+draw:[
+{id:"d1",name:"Concealment Draw",reps:"10",par:"1.5s",phase:1,notes:"Consistent grip acquisition. Clear garment, establish grip, press out to target."},
+{id:"d2",name:"Draw to First Shot",reps:"10",par:"1.3s",phase:1,notes:"Full presentation holster to sight picture. Finger on trigger at full extension only."},
+{id:"d3",name:"Draw + 2 Shots",reps:"10",par:"2.0s",phase:2,notes:"Draw, first press, reset, second press. Work split times."},
+{id:"d4",name:"Draw to Headbox",reps:"10",par:"1.8s",phase:2,notes:"Precision under speed. Accept slower par for accuracy."},
+{id:"d5",name:"Bill Drill (Dry)",reps:"5",par:"2.5s",phase:3,notes:"Draw + 6 trigger presses. Maintain sight tracking through each reset."},
+{id:"d6",name:"El Pres Dry",reps:"5",par:"3.5s",phase:3,notes:"Turn, draw, 2 body + 1 head on 3 targets. Full cognitive load."}
+],
+trigger:[
+{id:"t1",name:"Wall Drill",reps:"50",par:"none",phase:1,notes:"Muzzle 1in from wall. Press without disturbing sights. Any movement = reset."},
+{id:"t2",name:"Ball and Dummy (Solo)",reps:"30",par:"none",phase:1,notes:"Balance coin/case on front sight. Press without it falling."},
+{id:"t3",name:"Trigger Reset Drill",reps:"30",par:"none",phase:2,notes:"Rack, press, pin trigger, rack, release to reset only. Feel the click."},
+{id:"t4",name:"Rhythm Drill",reps:"20",par:"0.25s splits",phase:2,notes:"Consistent cadence. Use metronome at 240 BPM."},
+{id:"t5",name:"1-1-1 Drill",reps:"10 each",par:"varies",phase:3,notes:"1 shot each at 3 distances (3/7/15 yd markers). Sight picture change."},
+{id:"t6",name:"Dot Torture (Dry)",reps:"1 pass",par:"none",phase:3,notes:"Full dot torture protocol. Zero misses standard. Restart on any miss."}
+],
+reload:[
+{id:"r1",name:"Emergency Reload",reps:"10",par:"2.5s",phase:1,notes:"Slide lock, mag drop, insert, rack/release, back on target."},
+{id:"r2",name:"Tac Reload",reps:"10",par:"3.0s",phase:1,notes:"Retain partial mag. Fresh mag in, old mag stowed. Gun stays loaded."},
+{id:"r3",name:"Speed Reload",reps:"10",par:"2.0s",phase:2,notes:"Emergency reload under par. Mag hits the ground. Speed over retention."},
+{id:"r4",name:"Reload + 1 Shot",reps:"10",par:"3.0s",phase:2,notes:"Emergency reload, first shot on target. End-to-end time."},
+{id:"r5",name:"1R1 Drill",reps:"5",par:"3.5s",phase:3,notes:"1 shot, reload, 1 shot. Total time first press to second press."},
+{id:"r6",name:"Reload Under Stress",reps:"5",par:"2.5s",phase:3,notes:"10 burpees then immediate reload drill. Elevated HR, fine motor degradation."}
+],
+transitions:[
+{id:"x1",name:"Pistol to Rifle Ready",reps:"10",par:"2.0s",phase:1,notes:"Holster pistol, acquire rifle from sling. Muzzle discipline throughout."},
+{id:"x2",name:"Rifle to Pistol",reps:"10",par:"2.0s",phase:1,notes:"Rifle to sling/retention, draw pistol, on target. Practice both sides."},
+{id:"x3",name:"Rifle Malfunction to Pistol",reps:"10",par:"2.5s",phase:2,notes:"Simulate stoppage then transition to pistol. Tap-rack fails = go sidearm."},
+{id:"x4",name:"2+2 Transition",reps:"5",par:"4.0s",phase:2,notes:"2 rifle shots, transition, 2 pistol shots on same target."},
+{id:"x5",name:"Failure Drill + Transition",reps:"5",par:"5.0s",phase:3,notes:"2 body rifle, head rifle (fail), transition, 2 body pistol."},
+{id:"x6",name:"Multi-Target Transition",reps:"5",par:"6.0s",phase:3,notes:"Rifle 2 on T1, malfunction, pistol 2 on T2, 2 on T3."}
+]
+};
+
+const LIVE=[
+{phase:1,name:"Fundamentals Range Day",totalRounds:"~100 pistol",drills:[
+{name:"Slow Fire Groups",rounds:"20",distance:"7 yd",par:"No par",reps:"4 strings",notes:"5-shot groups x 4. Focus on group size not speed. Diagnose trigger issues."},
+{name:"Bill Drill",rounds:"30",distance:"7 yd",par:"3.5s",reps:"5 strings",notes:"Draw, 6 shots A-zone. Work consistent splits."},
+{name:"Dot Torture",rounds:"50",distance:"3 yd",par:"No par",reps:"1 pass",notes:"Standard 50-round dot torture. Goal: clean. Move back when clean at distance."}
+]},
+{phase:2,name:"Speed and Accuracy Range Day",totalRounds:"~150 pistol",drills:[
+{name:"Draw + 2 Body / 1 Head",rounds:"30",distance:"7 yd",par:"2.5s",reps:"10",notes:"Two chest, one head. Gear shift between cadences."},
+{name:"El Presidente",rounds:"30",distance:"10 yd",par:"7.0s",reps:"5",notes:"Turn, draw, 2 each on 3 targets, reload, 2 each again."},
+{name:"Mozambique / Failure",rounds:"30",distance:"7 yd",par:"2.5s",reps:"10",notes:"2 body + 1 head. Speed to precision transition."},
+{name:"3-7-10 Drill",rounds:"30",distance:"3/7/10 yd",par:"varies",reps:"5 strings",notes:"2 shots each distance. Par: 1.5/2.0/2.5s per distance."},
+{name:"Cold Bore / First Shot",rounds:"10",distance:"15 yd",par:"2.0s",reps:"10",notes:"Single draws to first shot. No warm-up. Real-world readiness."},
+{name:"Walkback Drill",rounds:"20",distance:"5-25 yd",par:"No par",reps:"1 pass",notes:"1 shot each yard line. Miss = stop. Record max distance."}
+]},
+{phase:3,name:"Stress and Decision Range Day",totalRounds:"~200P / ~60R",drills:[
+{name:"VTAC 1-5 Drill",rounds:"30",distance:"7 yd",par:"2.5s/string",reps:"1 set",notes:"1-2-3-4-5 shots. Tests recoil management and splits."},
+{name:"Casino Drill",rounds:"21",distance:"varied",par:"21s",reps:"1 pass",notes:"21 rounds, 7 targets. 1-2-3-4-5-6 shots increasing distance."},
+{name:"Rifle Zero Confirm",rounds:"20",distance:"50/100 yd",par:"No par",reps:"4 groups",notes:"5-shot groups at 50 and 100. Confirm zero, record group size."},
+{name:"Rifle to Pistol (Live)",rounds:"40R+20P",distance:"25 to 7 yd",par:"5.0s",reps:"10",notes:"2 rifle at 25, transition, 2 pistol at 7."},
+{name:"Shoot/No-Shoot",rounds:"30",distance:"5-15 yd",par:"varies",reps:"10",notes:"Lateral movement between positions. Call targets. Decision-making under time."},
+{name:"Post-Exertion String",rounds:"20",distance:"10 yd",par:"3.0s",reps:"10",notes:"10 burpees, sprint, draw + 2 shots. Simulates stress response."}
+]}
+];
+
+const SAFETY=["Treat every weapon as if loaded","Never point at anything you do not intend to destroy","Finger off trigger until sights on target","Be sure of target and what is beyond it"];
+
+// TIMER
+function Timer({onClose,initialMode}){
+  const[mode,setMode]=useState(initialMode||"rest");
+  const[seconds,setSeconds]=useState(initialMode==="par"?2:90);
+  const[running,setRunning]=useState(false);
+  const[initial,setInitial]=useState(initialMode==="par"?2:90);
+  const iref=useRef(null);
+  const presets={rest:[60,90,120,180],box:[240,300],tactical:[180,300],emom:[60],par:[1.5,2,2.5,3.5]};
+
+  useEffect(()=>{
+    if(running&&seconds>0){
+      const iv=mode==="par"?100:1000;
+      const dec=mode==="par"?0.1:1;
+      iref.current=setInterval(()=>setSeconds(s=>{const n=Math.round((s-dec)*10)/10;return n<=0?0:n}),iv);
+    }else if(seconds<=0&&running){setRunning(false);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+    return()=>clearInterval(iref.current);
+  },[running,seconds,mode]);
+
+  const pct=initial>0?((initial-seconds)/initial)*100:0;
+  const disp=mode==="par"?seconds.toFixed(1)+"s":Math.floor(seconds/60)+":"+(seconds%60).toString().padStart(2,"0");
+
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.95)",zIndex:1000,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"'JetBrains Mono',monospace"}}>
+      <button onClick={onClose} style={{position:"absolute",top:20,right:20,background:"none",border:"none",color:"#666",fontSize:28,cursor:"pointer",padding:10}}>X</button>
+      <div style={{display:"flex",gap:6,marginBottom:28,flexWrap:"wrap",justifyContent:"center",padding:"0 16px"}}>
+        {[["rest","Rest"],["box","Box"],["tactical","Tactical"],["emom","EMOM"],["par","Par Timer"]].map(function(arr){return(
+          <button key={arr[0]} onClick={function(){setMode(arr[0]);var d=presets[arr[0]][0];setSeconds(d);setInitial(d);setRunning(false)}}
+            style={{padding:"7px 12px",borderRadius:20,border:mode===arr[0]?"2px solid #D4A017":"1px solid #333",background:mode===arr[0]?"rgba(212,160,23,0.15)":"transparent",color:mode===arr[0]?"#D4A017":"#888",fontSize:12,cursor:"pointer",fontWeight:600}}>{arr[1]}</button>
+        )})}
+      </div>
+      <div style={{position:"relative",width:220,height:220,marginBottom:24}}>
+        <svg viewBox="0 0 220 220" style={{transform:"rotate(-90deg)"}}>
+          <circle cx="110" cy="110" r="100" fill="none" stroke="#1a1a1a" strokeWidth="8"/>
+          <circle cx="110" cy="110" r="100" fill="none" stroke={mode==="par"?"#FF851B":"#D4A017"} strokeWidth="8" strokeDasharray={String(2*Math.PI*100)} strokeDashoffset={String(2*Math.PI*100*(1-pct/100))} strokeLinecap="round" style={{transition:mode==="par"?"stroke-dashoffset 0.1s linear":"stroke-dashoffset 1s linear"}}/>
+        </svg>
+        <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",color:seconds<=0?"#FF4136":"#F0E6D3",fontSize:mode==="par"?44:52,fontWeight:700}}>{disp}</div>
+      </div>
+      <div style={{display:"flex",gap:6,marginBottom:18,flexWrap:"wrap",justifyContent:"center"}}>
+        {presets[mode].map(function(p){return(
+          <button key={p} onClick={function(){setSeconds(p);setInitial(p);setRunning(false)}}
+            style={{padding:"7px 14px",borderRadius:6,border:initial===p?"1px solid #D4A017":"1px solid #333",background:initial===p?"rgba(212,160,23,0.1)":"transparent",color:initial===p?"#D4A017":"#aaa",fontSize:13,cursor:"pointer"}}>{p}s</button>
+        )})}
+      </div>
+      <div style={{display:"flex",gap:12}}>
+        <button onClick={function(){if(seconds<=0){setSeconds(initial);setRunning(false)}else{setRunning(!running)}}}
+          style={{padding:"13px 36px",borderRadius:8,border:"none",background:running?"#FF4136":mode==="par"?"#FF851B":"#D4A017",color:"#000",fontSize:16,fontWeight:700,cursor:"pointer"}}>{running?"STOP":seconds<=0?"RESTART":mode==="par"?"BEEP":"START"}</button>
+        <button onClick={function(){setSeconds(initial);setRunning(false)}}
+          style={{padding:"13px 20px",borderRadius:8,border:"1px solid #333",background:"transparent",color:"#888",fontSize:16,cursor:"pointer"}}>RESET</button>
+      </div>
+      {mode==="box"&&<p style={{color:"#666",fontSize:12,marginTop:16}}>Inhale 4s - Hold 4s - Exhale 4s - Hold 4s</p>}
+      {mode==="tactical"&&<p style={{color:"#666",fontSize:12,marginTop:16}}>Inhale abdomen to chest 4s - Exhale chest to abdomen 8s</p>}
+      {mode==="par"&&<p style={{color:"#FF851B",fontSize:12,marginTop:16}}>Par timer - beat the buzzer</p>}
+    </div>
+  );
+}
+
+// WORKOUT CARD
+function WCard({exercise,phaseColor,logKey,wl,setWl}){
+  var lg=wl[logKey]||{};var done=lg.done||false;
+  var upd=function(f,v){var u=Object.assign({},lg);u[f]=v;var n=Object.assign({},wl);n[logKey]=u;setWl(n);sv('tf_wl',n)};
+  return(
+    <div style={{background:done?"rgba(212,160,23,0.08)":"rgba(255,255,255,0.03)",border:"1px solid "+(done?"rgba(212,160,23,0.3)":"rgba(255,255,255,0.06)"),borderRadius:10,padding:"14px 16px",marginBottom:8,borderLeft:"3px solid "+(done?"#D4A017":phaseColor)+"40",transition:"all 0.2s"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+        <div><span style={{color:"#F0E6D3",fontWeight:600,fontSize:15}}>{exercise.name}</span><span style={{color:"#888",fontSize:13,marginLeft:10}}>{exercise.sets}x{exercise.reps}</span></div>
+        <button onClick={function(){upd('done',!done)}} style={{width:32,height:32,borderRadius:6,border:"2px solid "+(done?"#D4A017":"#444"),background:done?"#D4A017":"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:"#000",fontSize:18,fontWeight:700}}>{done?"\u2713":""}</button>
+      </div>
+      {exercise.notes&&<p style={{color:"#666",fontSize:12,margin:"0 0 8px",fontStyle:"italic"}}>{exercise.notes}</p>}
+      <div style={{display:"flex",gap:8}}>
+        <input value={lg.weight||""} onChange={function(e){upd('weight',e.target.value)}} placeholder="Weight" type="number" inputMode="numeric" style={{flex:1,padding:"8px 12px",borderRadius:6,border:"1px solid #333",background:"#111",color:"#F0E6D3",fontSize:14,outline:"none"}}/>
+        <input value={lg.reps||""} onChange={function(e){upd('reps',e.target.value)}} placeholder="Reps" type="number" inputMode="numeric" style={{flex:1,padding:"8px 12px",borderRadius:6,border:"1px solid #333",background:"#111",color:"#F0E6D3",fontSize:14,outline:"none"}}/>
+      </div>
+    </div>
+  );
+}
+
+// DRILL CARD
+function DCard({drill,logKey,dl,setDl,onPar}){
+  var lg=dl[logKey]||{};var done=lg.done||false;
+  var upd=function(f,v){var u=Object.assign({},lg);u[f]=v;var n=Object.assign({},dl);n[logKey]=u;setDl(n);sv('tf_dl',n)};
+  var hasPar=drill.par&&drill.par!=="none"&&drill.par!=="No par"&&drill.par!=="varies";
+  return(
+    <div style={{background:done?"rgba(255,133,27,0.08)":"rgba(255,255,255,0.03)",border:"1px solid "+(done?"rgba(255,133,27,0.3)":"rgba(255,255,255,0.06)"),borderRadius:10,padding:"14px 16px",marginBottom:8,borderLeft:"3px solid #FF851B40",transition:"all 0.2s"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+        <span style={{color:"#F0E6D3",fontWeight:600,fontSize:14}}>{drill.name}</span>
+        <button onClick={function(){upd('done',!done)}} style={{width:28,height:28,borderRadius:6,border:"2px solid "+(done?"#FF851B":"#444"),background:done?"#FF851B":"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:"#000",fontSize:15,fontWeight:700,flexShrink:0}}>{done?"\u2713":""}</button>
+      </div>
+      <div style={{display:"flex",gap:12,marginBottom:6,fontSize:12}}>
+        <span style={{color:"#FF851B",fontFamily:"'JetBrains Mono',monospace"}}>x{drill.reps}</span>
+        {hasPar&&<span style={{color:"#888",fontFamily:"'JetBrains Mono',monospace",cursor:"pointer",textDecoration:"underline",textDecorationColor:"#444"}} onClick={onPar}>Par: {drill.par} \u23F1</span>}
+        {drill.rounds&&<span style={{color:"#D4A017",fontFamily:"'JetBrains Mono',monospace"}}>{drill.rounds} rds</span>}
+        {drill.distance&&<span style={{color:"#666"}}>{drill.distance}</span>}
+      </div>
+      <p style={{color:"#777",fontSize:12,margin:"0 0 8px",lineHeight:1.5}}>{drill.notes}</p>
+      <input value={lg.notes||""} onChange={function(e){upd('notes',e.target.value)}} placeholder="Session notes (time, hits, observations)" style={{width:"100%",padding:"7px 10px",borderRadius:6,border:"1px solid #333",background:"#111",color:"#F0E6D3",fontSize:12,outline:"none"}}/>
+    </div>
+  );
+}
+
+// MAIN APP
+function App(){
+  var[tab,setTab]=useState("today");
+  var[cw,setCw]=useState(function(){return ld('tf_week',1)});
+  var[showTimer,setST]=useState(false);
+  var[timerMode,setTM]=useState(null);
+  var[wl,setWl]=useState(function(){return ld('tf_wl',{})});
+  var[dl,setDl]=useState(function(){return ld('tf_dl',{})});
+  var[tl,setTl]=useState(function(){return ld('tf_tl',[])});
+  var[gc,setGc]=useState(function(){return ld('tf_gc',{})});
+  var[ep,setEp]=useState(null);
+  var[re,setRe]=useState(function(){return ld('tf_re',false)});
+  var[rm,setRm]=useState("dry");
+  var[dc,setDc]=useState("draw");
+  var[elp,setElp]=useState(null);
+
+  useEffect(function(){sv('tf_week',cw)},[cw]);
+
+  var cp=cw<=4?0:cw<=8?1:2;
+  var ph=PHASES[cp];
+  var dow=new Date().getDay();
+  var ti=dow===0?6:dow-1;
+  var ts=SCHED[ti];
+  var doneCount=ph.strength.filter(function(e){return(wl["w"+cw+"-"+e.name]||{}).done}).length;
+  var total=ph.strength.length;
+
+  var tgGc=function(k){var n=Object.assign({},gc);n[k]=!gc[k];setGc(n);sv('tf_gc',n)};
+  var updTl=function(f,v){setTl(function(p){var ex=p.find(function(l){return l.week===cw});var n;if(ex){n=p.map(function(l){return l.week===cw?Object.assign({},l,{[f]:v}):l})}else{n=p.concat([{week:cw,[f]:v}])}sv('tf_tl',n);return n})};
+  var tgRe=function(){var n=!re;setRe(n);sv('tf_re',n)};
+  var oPar=function(){setTM("par");setST(true)};
+  var oTimer=function(){setTM(null);setST(true)};
+
+  var dCats=[{id:"draw",label:"Draw",icon:"\uD83D\uDD2B"},{id:"trigger",label:"Trigger",icon:"\uD83C\uDFAF"},{id:"reload",label:"Reload",icon:"\uD83D\uDCCE"},{id:"transitions",label:"Trans.",icon:"\uD83D\uDD04"}];
+  var fDrills=(DF[dc]||[]).filter(function(d){return d.phase<=cp+1});
+
+  var tabs=[{id:"today",label:"Today",icon:"\u26A1"},{id:"program",label:"Program",icon:"\uD83D\uDCCB"},{id:"range",label:"Range",icon:"\uD83C\uDFAF"},{id:"nutrition",label:"Fuel",icon:"\uD83C\uDF7D"},{id:"track",label:"Track",icon:"\uD83D\uDCCA"}];
+
+  return(
+    <div style={{minHeight:"100dvh",background:"#0A0A0A",color:"#F0E6D3",maxWidth:480,margin:"0 auto",position:"relative",paddingBottom:90}}>
+      {showTimer&&<Timer onClose={function(){setST(false)}} initialMode={timerMode}/>}
+
+      <div style={{padding:"20px 20px 0",background:"linear-gradient(180deg,rgba(212,160,23,0.08) 0%,transparent 100%)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div>
+            <h1 style={{margin:0,fontSize:24,fontWeight:800,letterSpacing:-0.5}}>TACTICAL<span style={{color:"#D4A017"}}>FIT</span></h1>
+            <p style={{margin:"2px 0 0",fontSize:11,color:"#666",letterSpacing:2,textTransform:"uppercase",fontWeight:500}}>12-Week Operator Program</p>
+          </div>
+          <button onClick={oTimer} style={{width:44,height:44,borderRadius:12,border:"1px solid rgba(212,160,23,0.25)",background:"rgba(212,160,23,0.08)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>{"\u23F1"}</button>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginTop:16,marginBottom:16}}>
+          <button onClick={function(){setCw(function(w){return Math.max(1,w-1)})}} style={{background:"none",border:"1px solid #333",borderRadius:6,color:"#888",padding:"6px 12px",cursor:"pointer",fontSize:18}}>{"\u2039"}</button>
+          <div style={{flex:1,textAlign:"center"}}><span style={{fontSize:15,fontWeight:600,color:ph.color}}>Phase {ph.id}: {ph.name}</span><span style={{fontSize:13,color:"#888",marginLeft:8}}>Wk {cw}/12</span></div>
+          <button onClick={function(){setCw(function(w){return Math.min(12,w+1)})}} style={{background:"none",border:"1px solid #333",borderRadius:6,color:"#888",padding:"6px 12px",cursor:"pointer",fontSize:18}}>{"\u203A"}</button>
+        </div>
+        <div style={{height:4,background:"#1a1a1a",borderRadius:2,marginBottom:16}}><div style={{height:4,borderRadius:2,background:"linear-gradient(90deg,"+ph.color+","+ph.color+"88)",width:((cw/12)*100)+"%",transition:"width 0.4s"}}/></div>
+      </div>
+
+      <div style={{padding:"0 20px"}}>
+
+      {tab==="today"&&(
+        <div>
+          <div style={{background:"linear-gradient(135deg,"+ph.color+"15,"+ph.color+"05)",border:"1px solid "+ph.color+"30",borderRadius:14,padding:18,marginBottom:16}}>
+            <div style={{display:"flex",alignItems:"center",marginBottom:10}}><span style={{fontSize:32}}>{ts.icon}</span><span style={{fontSize:18,fontWeight:700,marginLeft:10}}>{ts.day} - {ts.type}</span></div>
+            <p style={{color:"#999",fontSize:13,margin:0,lineHeight:1.5}}>{ph.focus}</p>
+            {ts.type==="Strength"&&(<div style={{marginTop:12,display:"flex",alignItems:"center",gap:8}}><div style={{flex:1,height:6,background:"#1a1a1a",borderRadius:3}}><div style={{height:6,borderRadius:3,background:"#D4A017",width:(total>0?(doneCount/total)*100:0)+"%",transition:"width 0.3s"}}/></div><span style={{fontSize:12,color:"#D4A017",fontWeight:600,fontFamily:"'JetBrains Mono',monospace"}}>{doneCount}/{total}</span></div>)}
+          </div>
+
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 14px",background:re?"rgba(255,133,27,0.06)":"rgba(255,255,255,0.02)",border:"1px solid "+(re?"rgba(255,133,27,0.2)":"rgba(255,255,255,0.06)"),borderRadius:10,marginBottom:16}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:18}}>{"\uD83C\uDFAF"}</span><span style={{color:re?"#FF851B":"#888",fontSize:14,fontWeight:600}}>Range / Dry-Fire Today</span></div>
+            <button className={re?"tog tog-on":"tog tog-off"} onClick={tgRe}/>
+          </div>
+
+          {re&&(
+            <div style={{marginBottom:16}}>
+              <h3 style={{fontSize:13,color:"#FF851B",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 10px"}}>{"\uD83C\uDFAF"} Dry-Fire Block</h3>
+              {DF.draw.filter(function(d){return d.phase<=cp+1}).slice(0,2).map(function(d){return <DCard key={d.id} drill={d} logKey={"w"+cw+"-"+d.id} dl={dl} setDl={setDl} onPar={oPar}/>})}
+              {DF.trigger.filter(function(d){return d.phase<=cp+1}).slice(0,1).map(function(d){return <DCard key={d.id} drill={d} logKey={"w"+cw+"-"+d.id} dl={dl} setDl={setDl} onPar={oPar}/>})}
+              <p style={{color:"#666",fontSize:11,marginTop:4,textAlign:"center"}}>Full drill library in Range tab</p>
+            </div>
+          )}
+
+          {ts.type==="Strength"&&(<div><h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 12px"}}>Strength</h3>
+            {ph.strength.map(function(ex){return <WCard key={ex.name} exercise={ex} phaseColor={ph.color} logKey={"w"+cw+"-"+ex.name} wl={wl} setWl={setWl}/>})}
+            <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:10,padding:14,marginTop:12}}>
+              <h4 style={{fontSize:13,color:ph.color,margin:"0 0 6px",fontWeight:600}}>Work Capacity Finisher</h4>
+              <p style={{color:"#999",fontSize:13,margin:0,lineHeight:1.5}}>{ph.wc}</p>
+            </div></div>)}
+
+          {ts.type==="Endurance"&&(<div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:10,padding:16}}>
+            <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 10px"}}>Endurance Protocol</h3>
+            <p style={{color:"#ccc",fontSize:14,margin:0,lineHeight:1.6}}>{ph.endurance}</p>
+            <div style={{marginTop:12,borderTop:"1px solid #222",paddingTop:12}}><h4 style={{fontSize:13,color:ph.color,margin:"0 0 6px",fontWeight:600}}>Tactical Agility</h4><p style={{color:"#999",fontSize:13,margin:0}}>{ph.agility}</p></div>
+          </div>)}
+
+          {ts.type==="Recovery"&&(<div>
+            <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:10,padding:16,marginBottom:12}}>
+              <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 10px"}}>Active Recovery (O2X)</h3>
+              {MOB.recovery.map(function(m){return <div key={m.name} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid #1a1a1a"}}><span style={{color:"#ccc",fontSize:14}}>{m.name}</span><span style={{color:"#D4A017",fontSize:13,fontFamily:"'JetBrains Mono',monospace"}}>{m.dur}</span></div>})}
+            </div>
+            <div style={{background:"rgba(212,160,23,0.06)",border:"1px solid rgba(212,160,23,0.15)",borderRadius:10,padding:16}}><h4 style={{fontSize:13,color:"#D4A017",margin:"0 0 8px",fontWeight:600}}>Mental Training</h4><p style={{color:"#999",fontSize:13,margin:0,lineHeight:1.5}}>{ph.mental}</p></div>
+          </div>)}
+
+          {ts.type!=="Recovery"&&(<div style={{marginTop:16}}>
+            <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 12px"}}>Mobility</h3>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <div style={{background:"rgba(255,255,255,0.03)",borderRadius:10,padding:12,border:"1px solid rgba(255,255,255,0.06)"}}><h4 style={{fontSize:11,color:"#D4A017",margin:"0 0 8px",letterSpacing:1}}>WARM-UP</h4>{MOB.warmup.map(function(m){return <p key={m.name} style={{color:"#aaa",fontSize:12,margin:"4px 0"}}>{m.name} <span style={{color:"#666"}}>{m.dur}</span></p>})}</div>
+              <div style={{background:"rgba(255,255,255,0.03)",borderRadius:10,padding:12,border:"1px solid rgba(255,255,255,0.06)"}}><h4 style={{fontSize:11,color:"#D4A017",margin:"0 0 8px",letterSpacing:1}}>COOL-DOWN</h4>{MOB.cooldown.map(function(m){return <p key={m.name} style={{color:"#aaa",fontSize:12,margin:"4px 0"}}>{m.name} <span style={{color:"#666"}}>{m.dur}</span></p>})}</div>
+            </div>
+          </div>)}
+        </div>
+      )}
+
+      {tab==="program"&&(<div>
+        <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 16px"}}>12-Week Overview</h3>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(12,1fr)",gap:4,marginBottom:24}}>
+          {Array.from({length:12},function(_,i){return <button key={i} onClick={function(){setCw(i+1)}} style={{aspectRatio:"1",borderRadius:6,border:cw===i+1?"2px solid #D4A017":"1px solid #222",background:i+1<=4?"#2ECC4020":i+1<=8?"#FF851B20":"#FF413620",color:cw===i+1?"#D4A017":"#888",fontSize:11,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{i+1}</button>})}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:24}}>
+          {SCHED.map(function(d,i){return <div key={d.day} style={{textAlign:"center",padding:"10px 0",borderRadius:8,background:ti===i?"rgba(212,160,23,0.1)":"rgba(255,255,255,0.02)",border:ti===i?"1px solid rgba(212,160,23,0.3)":"1px solid #1a1a1a"}}><div style={{fontSize:18}}>{d.icon}</div><div style={{fontSize:10,color:"#888",marginTop:2,fontWeight:600}}>{d.day}</div><div style={{fontSize:9,color:"#666",marginTop:1}}>{d.type}</div></div>})}
+        </div>
+        {PHASES.map(function(p,pi){return <div key={p.id} style={{marginBottom:12}}>
+          <button onClick={function(){setEp(ep===pi?null:pi)}} style={{width:"100%",background:ep===pi?p.color+"15":"rgba(255,255,255,0.03)",border:"1px solid "+(ep===pi?p.color+"40":"#1a1a1a"),borderRadius:ep===pi?"10px 10px 0 0":"10px",padding:"14px 16px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",textAlign:"left"}}>
+            <div><span style={{color:p.color,fontWeight:700,fontSize:15}}>Phase {p.id}: {p.name}</span><span style={{color:"#666",fontSize:13,marginLeft:8}}>Wk {p.weeks}</span></div>
+            <span style={{color:"#666",fontSize:18,transform:ep===pi?"rotate(180deg)":"none",transition:"transform 0.2s"}}>{"\u25BE"}</span>
+          </button>
+          {ep===pi&&<div style={{padding:16,background:"rgba(255,255,255,0.02)",borderRadius:"0 0 10px 10px",border:"1px solid "+p.color+"20",borderTop:"none"}}>
+            <p style={{color:"#999",fontSize:13,margin:"0 0 12px",lineHeight:1.5}}>{p.focus}</p>
+            <h4 style={{color:p.color,fontSize:12,margin:"0 0 8px",letterSpacing:1}}>STRENGTH</h4>
+            {p.strength.map(function(ex){return <div key={ex.name} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid #111"}}><span style={{color:"#ccc",fontSize:13}}>{ex.name}</span><span style={{color:"#888",fontSize:12,fontFamily:"'JetBrains Mono',monospace"}}>{ex.sets}x{ex.reps}</span></div>})}
+            <h4 style={{color:p.color,fontSize:12,margin:"14px 0 6px",letterSpacing:1}}>ENDURANCE</h4><p style={{color:"#999",fontSize:13,margin:0,lineHeight:1.5}}>{p.endurance}</p>
+            <h4 style={{color:p.color,fontSize:12,margin:"14px 0 6px",letterSpacing:1}}>WORK CAPACITY</h4><p style={{color:"#999",fontSize:13,margin:0,lineHeight:1.5}}>{p.wc}</p>
+          </div>}
+        </div>})}
+      </div>)}
+
+      {tab==="range"&&(<div>
+        <div style={{background:"rgba(255,65,54,0.08)",border:"1px solid rgba(255,65,54,0.2)",borderRadius:10,padding:12,marginBottom:16}}>
+          <h4 style={{fontSize:11,color:"#FF4136",margin:"0 0 6px",letterSpacing:1.5}}>WARNING - SAFETY ALWAYS</h4>
+          <div style={{fontSize:11,color:"#999",lineHeight:1.5}}>{SAFETY.map(function(r,i){return <span key={i}>{i>0?" | ":""}{r}</span>})}</div>
+        </div>
+
+        <div style={{display:"flex",gap:8,marginBottom:16}}>
+          {[["dry","Dry-Fire"],["live","Live Range"]].map(function(arr){return <button key={arr[0]} onClick={function(){setRm(arr[0])}} style={{flex:1,padding:"10px",borderRadius:8,border:rm===arr[0]?"2px solid #FF851B":"1px solid #333",background:rm===arr[0]?"rgba(255,133,27,0.1)":"transparent",color:rm===arr[0]?"#FF851B":"#888",fontSize:14,fontWeight:600,cursor:"pointer"}}>{arr[1]}</button>})}
+        </div>
+
+        {rm==="dry"&&(<div>
+          <div style={{display:"flex",gap:6,marginBottom:16,overflowX:"auto"}}>
+            {dCats.map(function(c){return <button key={c.id} onClick={function(){setDc(c.id)}} style={{padding:"8px 14px",borderRadius:8,border:dc===c.id?"1px solid #FF851B":"1px solid #222",background:dc===c.id?"rgba(255,133,27,0.1)":"transparent",color:dc===c.id?"#FF851B":"#888",fontSize:13,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}>{c.icon} {c.label}</button>})}
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+            <h3 style={{fontSize:13,color:"#FF851B",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:0}}>{(dCats.find(function(c){return c.id===dc})||{}).label} Drills</h3>
+            <span style={{fontSize:11,color:"#666"}}>Phase {cp+1} and below</span>
+          </div>
+          {fDrills.map(function(d){return <DCard key={d.id} drill={d} logKey={"w"+cw+"-"+d.id} dl={dl} setDl={setDl} onPar={oPar}/>})}
+          <button onClick={oPar} style={{width:"100%",padding:"12px",borderRadius:8,border:"1px solid rgba(255,133,27,0.25)",background:"rgba(255,133,27,0.08)",color:"#FF851B",fontSize:14,fontWeight:600,cursor:"pointer",marginTop:8}}>Open Par Timer</button>
+        </div>)}
+
+        {rm==="live"&&(<div>
+          <p style={{color:"#999",fontSize:13,marginBottom:16,lineHeight:1.5}}>Structured range sessions progressing with each phase. Round counts, par times, and distances specified.</p>
+          {LIVE.map(function(s,si){return <div key={si} style={{marginBottom:12}}>
+            <button onClick={function(){setElp(elp===si?null:si)}} style={{width:"100%",background:elp===si?"rgba(255,133,27,0.1)":si<=cp?"rgba(255,255,255,0.03)":"rgba(255,255,255,0.01)",border:"1px solid "+(elp===si?"rgba(255,133,27,0.25)":si<=cp?"#222":"#1a1a1a"),borderRadius:elp===si?"10px 10px 0 0":"10px",padding:"14px 16px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",textAlign:"left",opacity:si<=cp?1:0.5}}>
+              <div><span style={{color:"#FF851B",fontWeight:700,fontSize:14}}>P{s.phase}: </span><span style={{color:"#F0E6D3",fontWeight:600,fontSize:14}}>{s.name}</span><div style={{fontSize:12,color:"#666",marginTop:2}}>{s.totalRounds}</div></div>
+              <span style={{color:"#666",fontSize:18,transform:elp===si?"rotate(180deg)":"none",transition:"transform 0.2s"}}>{"\u25BE"}</span>
+            </button>
+            {elp===si&&<div style={{background:"rgba(255,255,255,0.02)",borderRadius:"0 0 10px 10px",border:"1px solid rgba(255,133,27,0.12)",borderTop:"none",padding:"8px 0"}}>
+              {s.drills.map(function(d,di){return <DCard key={di} drill={d} logKey={"w"+cw+"-live-p"+s.phase+"-"+di} dl={dl} setDl={setDl} onPar={oPar}/>})}
+            </div>}
+          </div>})}
+          <div style={{background:"rgba(212,160,23,0.04)",border:"1px solid rgba(212,160,23,0.12)",borderRadius:10,padding:14,marginTop:8}}>
+            <h4 style={{fontSize:11,color:"#D4A017",margin:"0 0 6px",letterSpacing:1}}>RANGE BAG CHECKLIST</h4>
+            <p style={{color:"#888",fontSize:12,margin:0,lineHeight:1.7}}>Eyes and ears | Pistol + 2 mags | Rifle + 2 mags (P3) | Ammo | Shot timer | Targets (IPSC/B8/Dot Torture) | Stapler | Sharpie | First aid | Water</p>
+          </div>
+        </div>)}
+      </div>)}
+
+      {tab==="nutrition"&&(<div>
+        <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 12px"}}>Daily Protein (145g)</h3>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20}}>
+          {PDIST.map(function(p){return <div key={p.meal} style={{background:"rgba(255,255,255,0.03)",borderRadius:10,padding:12,border:"1px solid rgba(255,255,255,0.06)"}}><div style={{fontSize:11,color:"#888",fontWeight:600,textTransform:"uppercase",letterSpacing:1}}>{p.meal}</div><div style={{fontSize:24,fontWeight:700,color:"#D4A017",fontFamily:"'JetBrains Mono',monospace",margin:"4px 0"}}>{p.g}g</div><div style={{fontSize:11,color:"#666"}}>{p.ex}</div></div>})}
+        </div>
+        <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 12px"}}>Meal Timing</h3>
+        {NTIMING.map(function(t,i){return <div key={i} style={{background:"rgba(255,255,255,0.03)",borderRadius:10,padding:14,marginBottom:8,border:"1px solid rgba(255,255,255,0.06)",borderLeft:"3px solid rgba(212,160,23,0.25)"}}><div style={{fontSize:13,color:"#D4A017",fontWeight:600}}>{t.when}</div><div style={{fontSize:13,color:"#ccc",marginTop:4}}>{t.what}</div></div>})}
+        <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"20px 0 12px"}}>Weekly Grocery ($65-85)</h3>
+        {GROCERY.map(function(g){return <div key={g.cat} style={{marginBottom:14}}>
+          <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{color:"#D4A017",fontSize:13,fontWeight:600}}>{g.cat}</span><span style={{color:"#666",fontSize:12}}>{g.cost}</span></div>
+          {g.items.map(function(item){var k=g.cat+"-"+item;return(
+            <div key={item} onClick={function(){tgGc(k)}} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",cursor:"pointer",borderBottom:"1px solid #111"}}>
+              <div style={{width:20,height:20,borderRadius:4,border:"1.5px solid "+(gc[k]?"#D4A017":"#444"),background:gc[k]?"#D4A017":"transparent",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,color:"#000",flexShrink:0}}>{gc[k]?"\u2713":""}</div>
+              <span style={{color:gc[k]?"#666":"#ccc",fontSize:14,textDecoration:gc[k]?"line-through":"none"}}>{item}</span>
+            </div>)})}
+        </div>})}
+      </div>)}
+
+      {tab==="track"&&(<div>
+        <h3 style={{fontSize:13,color:"#888",fontWeight:600,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 16px"}}>Progress Tracking</h3>
+        <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:14,padding:18,marginBottom:16}}>
+          <h4 style={{color:"#D4A017",fontSize:13,margin:"0 0 14px",letterSpacing:1}}>WEEK {cw} LOG</h4>
+          {[{k:"rhr",l:"Resting HR",p:"bpm",t:"number"},{k:"squat",l:"Squat",p:"lbs",t:"number"},{k:"deadlift",l:"Deadlift",p:"lbs",t:"number"},{k:"bench",l:"Bench/OHP",p:"lbs",t:"number"},{k:"ruck",l:"Ruck Time/Distance",p:"e.g. 45 min / 3 mi",t:"text"},{k:"dryfire",l:"Dry-Fire Sessions",p:"# this week",t:"number"},{k:"livefire",l:"Live Rounds Fired",p:"total",t:"number"},{k:"stress",l:"Stress (1-10)",p:"1-10",t:"number"}].map(function(f){return(
+            <div key={f.k} style={{marginBottom:12}}>
+              <label style={{color:"#888",fontSize:12,fontWeight:500,display:"block",marginBottom:4}}>{f.l}</label>
+              <input value={(tl.find(function(l){return l.week===cw})||{})[f.k]||""} onChange={function(e){updTl(f.k,e.target.value)}} placeholder={f.p} type={f.t} inputMode={f.t==="number"?"numeric":"text"} style={{width:"100%",padding:"10px 12px",borderRadius:6,border:"1px solid #333",background:"#111",color:"#F0E6D3",fontSize:14,outline:"none"}}/>
+            </div>
+          )})}
+        </div>
+        <div style={{background:"rgba(212,160,23,0.04)",border:"1px solid rgba(212,160,23,0.12)",borderRadius:10,padding:16,marginBottom:12}}>
+          <h4 style={{fontSize:11,color:"#D4A017",margin:"0 0 10px",letterSpacing:1.5}}>MONTHLY ASSESSMENT</h4>
+          {["Retest main lifts (1RM or 5RM)","Time a work capacity circuit","3-mile ruck for time","Mobility assessment (ROM)","Dot Torture score at distance","Draw-to-first-shot par time"].map(function(item,i){return <div key={i} style={{display:"flex",alignItems:"center",gap:8,padding:"7px 0",borderBottom:i<5?"1px solid #1a1a1a":"none"}}><span style={{color:"#D4A017",fontSize:14}}>{"\u25FB"}</span><span style={{color:"#999",fontSize:13}}>{item}</span></div>})}
+        </div>
+        <div style={{background:"rgba(255,65,54,0.06)",border:"1px solid rgba(255,65,54,0.15)",borderRadius:10,padding:16}}>
+          <h4 style={{fontSize:11,color:"#FF4136",margin:"0 0 8px",letterSpacing:1.5}}>STOP IF</h4>
+          <p style={{color:"#999",fontSize:12,margin:0,lineHeight:1.6}}>Sharp pain | Joint pain worsening | Pain 48h+ | Numbness/tingling | ROM loss</p>
+        </div>
+      </div>)}
+
+      </div>
+
+      <div style={{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,zIndex:100,background:"linear-gradient(180deg,transparent,#0A0A0A 30%)",paddingTop:20,paddingBottom:"env(safe-area-inset-bottom,0)"}}>
+        <div style={{display:"flex",justifyContent:"space-around",alignItems:"center",background:"#111",borderTop:"1px solid #1a1a1a",padding:"8px 0 10px",margin:"0 8px",borderRadius:"16px 16px 0 0"}}>
+          {tabs.map(function(t){return <button key={t.id} onClick={function(){setTab(t.id)}} style={{background:"none",border:"none",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:2,padding:"4px 6px",opacity:tab===t.id?1:0.5,transition:"opacity 0.2s"}}>
+            <span style={{fontSize:20}}>{t.icon}</span>
+            <span style={{fontSize:10,color:tab===t.id?"#D4A017":"#888",fontWeight:600,letterSpacing:0.5}}>{t.label}</span>
+            {tab===t.id&&<div style={{width:4,height:4,borderRadius:"50%",background:"#D4A017",marginTop:1}}/>}
+          </button>})}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('app')).render(<App/>);
+
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})});}
+</script>
+</body>
+</html>
